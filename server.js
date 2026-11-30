@@ -1,3 +1,4 @@
+const path = require('path');
 const express = require('express');
 const { Pool } = require('pg');
 
@@ -19,10 +20,9 @@ app.use((req, res, next) => {
   next();
 });
 
-// ---- Маршруты практики 5 ----
-app.get('/', (req, res) => {
-  res.send('Cloud project is running');
-});
+// ---- Практика 9: веб-интерфейс (HTML/CSS/JS из папки public) ----
+// Главная страница "/" теперь отдаёт public/index.html.
+app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/info', (req, res) => {
   res.json({ status: 'ok', variant: process.env.STUDENT_VARIANT || 'not-set' });

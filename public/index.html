@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Онлайн-обучение: каталог курсов</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top">Онлайн-обучение</a>
+      <nav class="nav" aria-label="Основная навигация">
+        <a href="#courses">Курсы</a>
+        <a href="#form-section">Добавить курс</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container">
+        <h1>Каталог онлайн-курсов</h1>
+        <p>Практическая работа №9. Веб-интерфейс работает с REST API <code>/api/courses</code>
+           и облачной базой PostgreSQL: курсы можно просматривать, добавлять,
+           изменять и удалять.</p>
+      </div>
+    </section>
+
+    <div class="container layout">
+      <section id="courses" class="panel" aria-labelledby="courses-title">
+        <div class="panel-head">
+          <h2 id="courses-title">Курсы <span id="count" class="badge">0</span></h2>
+          <button id="reload" type="button" class="btn btn-ghost">Обновить</button>
+        </div>
+        <div id="status" class="status" role="status" aria-live="polite" hidden></div>
+        <div id="list" class="grid"></div>
+      </section>
+
+      <section id="form-section" class="panel" aria-labelledby="form-title">
+        <h2 id="form-title">Добавить курс</h2>
+        <form id="course-form" novalidate>
+          <div class="field">
+            <label for="title">Название курса *</label>
+            <input id="title" name="title" type="text" maxlength="200" autocomplete="off">
+            <p class="error" id="title-error"></p>
+          </div>
+          <div class="field">
+            <label for="teacher">Преподаватель *</label>
+            <input id="teacher" name="teacher" type="text" maxlength="100" autocomplete="off">
+            <p class="error" id="teacher-error"></p>
+          </div>
+          <div class="field">
+            <label for="hours">Длительность, часов</label>
+            <input id="hours" name="hours" type="number" min="1" max="1000" inputmode="numeric">
+            <p class="error" id="hours-error"></p>
+          </div>
+          <div class="actions">
+            <button id="submit" type="submit" class="btn btn-primary">Добавить</button>
+            <button id="cancel" type="button" class="btn btn-ghost" hidden>Отмена</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">Практическая работа №9 · вариант 7 · Онлайн-обучение</div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
