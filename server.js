@@ -112,6 +112,50 @@ app.post('/api/courses', async (req, res) => {
   }
 });
 
+// PUT: обновить курс -> 200, 400 (нет полей или неверный id) или 404
+app.put('/api/courses/:id', async (req, res) => {
+  if (!/^\d+$/.test(req.params.id)) {
+    return res.status(400).json({ error: 'id must be a number' });
+  }
+  const { title, teacher, hours } = req.body || {};
+  if (!title || !teacher) {
+    return res.status(400).json({ error: 'title и teacher міндетті' });
+  }
+  try {
+    const result = await pool.query(
+      'UPDATE courses SET title = $1, teacher = $2, hours = $3 WHERE id = $4 RETURNING *',
+      [title, teacher, hours || null, req.params.id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Not found' });
+    }
+    res.status(200).json(result.rows[0]);
+  } catch (err) {
+    console.error('Database error:', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// DELETE: удалить курс -> 200, 400 (неверный id) или 404
+app.delete('/api/courses/:id', async (req, res) => {
+  if (!/^\d+$/.test(req.params.id)) {
+    return res.status(400).json({ error: 'id must be a number' });
+  }
+  try {
+    const result = await pool.query(
+      'DELETE FROM courses WHERE id = $1 RETURNING *',
+      [req.params.id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Not found' });
+    }
+    res.status(200).json({ deleted: result.rows[0] });
+  } catch (err) {
+    console.error('Database error:', err.message);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
 // Неизвестный маршрут -> 404
 app.use((req, res) => {
   res.status(404).json({ error: 'Not found' });
@@ -137,14 +181,24 @@ async function initDb() {
         hours INTEGER
       )
     `);
+    // Гарантируем минимум 5 начальных записей (требование практики 8)
     const count = await pool.query('SELECT COUNT(*)::int AS n FROM courses');
-    if (count.rows[0].n === 0) {
-      await pool.query(`
-        INSERT INTO courses(title, teacher, hours) VALUES
-          ('JavaScript Basics', 'Aigul Nurpeisova', 40),
-          ('Web Development', 'Daniyar Sarsenov', 60),
-          ('Databases', 'Madina Omarova', 36)
-      `);
+    if (count.rows[0].n < 5) {
+      const seed = [
+        ['JavaScript Basics', 'Aigul Nurpeisova', 40],
+        ['Web Development', 'Daniyar Sarsenov', 60],
+        ['Databases', 'Madina Omarova', 36],
+        ['Cloud Computing', 'Aibek Zhaksylykov', 48],
+        ['Python for Data Analysis', 'Saltanat Bekova', 54]
+      ];
+      for (const [title, teacher, hours] of seed) {
+        await pool.query(
+          `INSERT INTO courses(title, teacher, hours)
+           SELECT $1::varchar, $2::varchar, $3::int
+           WHERE NOT EXISTS (SELECT 1 FROM courses WHERE title = $1::varchar)`,
+          [title, teacher, hours]
+        );
+      }
     }
     console.log('Database ready');
   } catch (err) {
