@@ -4,8 +4,8 @@ const { Pool } = require('pg');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Строка подключения берётся ТОЛЬКО из переменной окружения DATABASE_URL.
-// Её нельзя записывать в код и в репозиторий.
+// Секреты берутся только из переменных окружения (на Render: Environment).
+// Локально их можно хранить в файле .env, который внесён в .gitignore.
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: { rejectUnauthorized: false }
@@ -13,7 +13,13 @@ const pool = new Pool({
 
 app.use(express.json());
 
-// ---- Маршруты практики 5 (оставлены без изменений) ----
+// ---- Журналирование: время, метод и URL каждого запроса ----
+app.use((req, res, next) => {
+  console.log(new Date().toISOString(), req.method, req.url);
+  next();
+});
+
+// ---- Маршруты практики 5 ----
 app.get('/', (req, res) => {
   res.send('Cloud project is running');
 });
@@ -30,53 +36,97 @@ app.get('/courses', (req, res) => {
   ]);
 });
 
-// ---- Практика 6. Вариант 7: Онлайн-обучение, ресурс /api/courses ----
+// ---- Практика 7: health-check ----
 
-// GET: все курсы
+// Состояние самого приложения (БД не проверяется)
+app.get('/health', (req, res) => {
+  res.status(200).json({
+    status: 'ok',
+    time: new Date().toISOString()
+  });
+});
+
+// Состояние приложения вместе с базой данных
+app.get('/health/db', async (req, res) => {
+  try {
+    await pool.query('SELECT 1');
+    res.status(200).json({ status: 'ok', database: 'connected' });
+  } catch (err) {
+    console.error('Health DB error:', err.message);
+    res.status(503).json({ status: 'degraded', database: 'unavailable' });
+  }
+});
+
+// ---- Практика 6 и 7. Вариант 7: Онлайн-обучение, ресурс /api/courses ----
+
+// GET: все курсы -> 200
 app.get('/api/courses', async (req, res) => {
   try {
-    const r = await pool.query('SELECT * FROM courses ORDER BY id');
-    res.json(r.rows);
+    const result = await pool.query('SELECT * FROM courses ORDER BY id');
+    res.status(200).json(result.rows);
   } catch (err) {
-    console.error('DB error (GET /api/courses):', err.message);
-    res.status(500).json({ error: 'Database error' });
+    // Технические подробности только в лог, клиенту общее сообщение
+    console.error('Database error:', err.message);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
-// GET: один курс по id
+// GET: один курс -> 200 или 404 (или 400, если id не число)
 app.get('/api/courses/:id', async (req, res) => {
+  if (!/^\d+$/.test(req.params.id)) {
+    return res.status(400).json({ error: 'id must be a number' });
+  }
   try {
-    const r = await pool.query('SELECT * FROM courses WHERE id = $1', [req.params.id]);
-    if (r.rows.length === 0) {
-      return res.status(404).json({ error: 'Course not found' });
+    const result = await pool.query(
+      'SELECT * FROM courses WHERE id = $1',
+      [req.params.id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Not found' });
     }
-    res.json(r.rows[0]);
+    res.status(200).json(result.rows[0]);
   } catch (err) {
-    console.error('DB error (GET /api/courses/:id):', err.message);
-    res.status(500).json({ error: 'Database error' });
+    console.error('Database error:', err.message);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
-// POST: добавить курс
+// POST: новый курс -> 201 или 400 (нет обязательных полей)
 app.post('/api/courses', async (req, res) => {
   const { title, teacher, hours } = req.body || {};
-  if (!title) {
-    return res.status(400).json({ error: 'title is required' });
+
+  // Валидация: два обязательных поля title и teacher
+  if (!title || !teacher) {
+    return res.status(400).json({ error: 'title и teacher міндетті' });
   }
+
   try {
-    const r = await pool.query(
+    const result = await pool.query(
       'INSERT INTO courses(title, teacher, hours) VALUES($1, $2, $3) RETURNING *',
-      [title, teacher || null, hours || null]
+      [title, teacher, hours || null]
     );
-    res.status(201).json(r.rows[0]);
+    res.status(201).json(result.rows[0]);
   } catch (err) {
-    console.error('DB error (POST /api/courses):', err.message);
-    res.status(500).json({ error: 'Database error' });
+    console.error('Database error:', err.message);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
-// При старте создаём таблицу (если её нет) и добавляем 3 начальные записи.
-// Если подключение не удалось, сервер всё равно запускается, а причина видна в логе.
+// Неизвестный маршрут -> 404
+app.use((req, res) => {
+  res.status(404).json({ error: 'Not found' });
+});
+
+// Некорректный JSON в теле запроса и прочие необработанные ошибки
+app.use((err, req, res, next) => {
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Invalid JSON' });
+  }
+  console.error('Unhandled error:', err.message);
+  res.status(500).json({ error: 'Internal server error' });
+});
+
+// При старте создаём таблицу (если её нет) и 3 начальные записи
 async function initDb() {
   try {
     await pool.query(`
